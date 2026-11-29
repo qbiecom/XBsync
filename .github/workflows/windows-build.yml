@@ -21,8 +21,17 @@ jobs:
           persist-credentials: false
 
       - uses: actions/setup-dotnet@v6
+        id: dotnet
         with:
           dotnet-version: '10.0.x'
+
+      - name: Select the installed .NET 10 SDK
+        env:
+          DOTNET_SDK_VERSION: ${{ steps.dotnet.outputs.dotnet-version }}
+        run: |
+          @{ sdk = @{ version = $env:DOTNET_SDK_VERSION; rollForward = 'disable' } } |
+            ConvertTo-Json -Compress | Set-Content -LiteralPath global.json
+          dotnet --version
 
       - name: Run offline storage checks
         run: dotnet run --project tests/StorageChecks/StorageChecks.csproj -c Release

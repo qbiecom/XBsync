@@ -36,7 +36,7 @@ Swapping XUID's is limited, only works on specific games, generally most from xb
 
 Not every save can be reached. Some titles appear to protect their save data with extra checks, and Xbox won't hand it over even though the account and container look fine. When that happens there is nothing XBsync can do about it, so those saves simply aren't accessible.
 
-Games appear in the library from Xbox play or achievement history. XBsync checks modern Connected Storage for the selected game. Legacy Xbox 360 Cloud Saved Games are unqueried. See the [Xbox 360 research and Windows diagnostic procedure](docs/xbox360-research.md#Windows-account-test).
+Games appear in the library from Xbox play or achievement history. XBsync checks modern Connected Storage for the selected game. Legacy Xbox 360 Cloud Saved Games are unqueried. See the [Xbox 360 research and Windows diagnostic procedure](docs/xbox360-research.md#windows-account-test).
 
 ## Credits
 
