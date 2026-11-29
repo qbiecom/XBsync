@@ -898,8 +898,10 @@ public sealed class CloudSaveService(HttpClient httpClient, XboxAuthenticationSe
     private static XboxServiceException Changed() => new("The cloud save changed since it was listed. Refresh the files before downloading.");
     private static XboxServiceException HttpFailure(HttpStatusCode status) => status switch
     {
-        HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden => new XboxServiceException(
-            $"Xbox denied this storage request (HTTP {(int)status}). Sign in again, then retry. Xbox grants cloud save access per game and per account, so some titles cannot be opened from another profile.", true, status),
+        HttpStatusCode.Unauthorized => new XboxServiceException(
+            "Modern Connected Storage rejected your sign-in (HTTP 401). Sign in again, then retry.", true, status),
+        HttpStatusCode.Forbidden => new XboxServiceException(
+            "Modern Connected Storage denied access for this title (HTTP 403). Legacy Xbox 360 storage was not checked.", true, status),
         HttpStatusCode.PreconditionFailed or HttpStatusCode.Conflict => new XboxServiceException(
             "Xbox reported a conflicting save update. Close the game and refresh before retrying.", statusCode: status),
         HttpStatusCode.NotFound => new XboxServiceException("The selected cloud container or file no longer exists. Refresh the save list.", statusCode: status),

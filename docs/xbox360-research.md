@@ -47,7 +47,8 @@ The follow-up was limited to published documentation and source inspection. It d
 | --- | --- |
 | GitHub branch and issue comparison | The two upstream issue titles concerned whole-save download and import. The other fork was identical to upstream `main` at the baseline commit. The reference manager queries the same modern `/connectedstorage` service. |
 | Offline protocol checks | `dotnet run --project tests/StorageChecks/StorageChecks.csproj -c Release` passed on Windows. Synthetic HTTP fixtures exercise the real modern client for escaped pagination, metadata and atom listing, original byte downloads, packed extraction without overwrites, malformed responses, unsafe metadata paths, local expiry, HTTP 401/403/404/503, network failures, timeouts and diagnostic redaction. No fixture makes a network request. |
-| Live account or legacy probe | None performed. The working build uses the existing read-only modern lookup. It adds no guessed legacy URL, credentials exchange, or downloader. The reported user observations that XBsync listed 360 games and the reference manager omitted them remain distinct from any verified response about legacy storage. |
+| Live Windows observation, 29 November 2026 | A user-provided screenshot showed the signed-in client loading played-game history, then returning HTTP 403 while listing modern Connected Storage containers for the Xbox 360 release of Forza Horizon. The screenshot establishes access denial for this request. A modern control result and independently confirmed cloud sync for the selected 360 save were unavailable. |
+| Live legacy probe | None performed. The Windows diagnostic uses the read-only modern lookup. A modern HTTP 403 gives no result about the contents or authorization requirements of legacy Cloud Saved Games. |
 
 ## Windows account test
 
