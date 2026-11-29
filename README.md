@@ -57,7 +57,7 @@ The **Windows build** workflow builds Release for `win-x64` on pushes and pull r
 1. Sign in to GitHub and open the successful run under [Actions](https://github.com/qbiecom/XBsync/actions).
 2. In **Artifacts**, download `XBsync-win-x64-<run-id>-<attempt>` and extract the GitHub archive. It contains the distributable ZIP and its `.sha256` file.
 3. In PowerShell, run `Get-FileHash -Algorithm SHA256 -LiteralPath .\XBsync-win-x64-<run-id>-<attempt>.zip` with the real filename and compare the hash with the first field in the `.sha256` file.
-4. Extract the distributable ZIP and run `XBsync.exe` from the extracted folder. The build uses the existing unpackaged, self-contained single-file settings and archives the full publish directory so any accompanying files stay with the executable.
+4. Extract the distributable ZIP and run `XBsync.exe` from the extracted folder. The build uses the existing unpackaged, self-contained single-file settings. The archive includes the full publish output, the license, and a link to the exact source commit.
 
 See [GitHub's artifact download instructions](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/download-workflow-artifacts) and [Microsoft's WinUI deployment guide](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/unpackage-winui-app#single-file-exe).
 

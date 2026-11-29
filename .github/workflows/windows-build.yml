@@ -52,6 +52,11 @@ jobs:
           if ($exe.PSIsContainer -or $exe.Length -eq 0) {
             throw 'Publish did not produce a nonempty XBsync.exe.'
           }
+          Copy-Item -LiteralPath LICENSE -Destination $publish
+          @(
+            'XBsync by D3FEKT. Windows build from the qbiecom/XBsync fork.'
+            "Corresponding source: $env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/tree/$env:GITHUB_SHA"
+          ) | Set-Content -LiteralPath (Join-Path $publish 'SOURCE.txt') -Encoding utf8
 
           $dist = Join-Path $env:RUNNER_TEMP 'XBsync-dist'
           New-Item -ItemType Directory -Path $dist | Out-Null
