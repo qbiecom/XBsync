@@ -1,0 +1,73 @@
+name: Windows build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    env:
+      ARTIFACT_NAME: XBsync-win-x64-${{ github.run_id }}-${{ github.run_attempt }}
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Restore
+        run: dotnet restore XBsync/XBsync.csproj -r win-x64 -p:Configuration=Release -p:Platform=x64 -m:1 -p:BuildInParallel=false
+
+      - name: Build
+        run: dotnet build XBsync/XBsync.csproj -c Release -r win-x64 --no-restore -p:Platform=x64 -m:1 -p:BuildInParallel=false
+
+      - name: Publish
+        run: dotnet publish XBsync/XBsync.csproj -c Release -r win-x64 --self-contained --no-restore -p:Platform=x64 -m:1 -p:BuildInParallel=false -o "$env:RUNNER_TEMP/XBsync-publish"
+
+      - name: Create ZIP and checksum
+        run: |
+          $publish = Join-Path $env:RUNNER_TEMP 'XBsync-publish'
+          $exe = Get-Item -LiteralPath (Join-Path $publish 'XBsync.exe')
+          if ($exe.PSIsContainer -or $exe.Length -eq 0) {
+            throw 'Publish did not produce a nonempty XBsync.exe.'
+          }
+
+          $dist = Join-Path $env:RUNNER_TEMP 'XBsync-dist'
+          New-Item -ItemType Directory -Path $dist | Out-Null
+          $zipName = "$env:ARTIFACT_NAME.zip"
+          $zipPath = Join-Path $dist $zipName
+          $checksumPath = "$zipPath.sha256"
+          [System.IO.Compression.ZipFile]::CreateFromDirectory($publish, $zipPath)
+          $archive = [System.IO.Compression.ZipFile]::OpenRead($zipPath)
+          try {
+            if ($archive.GetEntry('XBsync.exe').Length -ne $exe.Length) {
+              throw 'The distributable ZIP is missing the published executable.'
+            }
+          } finally {
+            $archive.Dispose()
+          }
+
+          $hash = (Get-FileHash -LiteralPath $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
+          Set-Content -LiteralPath $checksumPath -Value "$hash  $zipName" -Encoding ascii
+          if ((Get-Item -LiteralPath $checksumPath).Length -eq 0) {
+            throw 'The SHA-256 checksum is missing.'
+          }
+
+      - name: Upload Windows artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.ARTIFACT_NAME }}
+          path: |
+            ${{ runner.temp }}/XBsync-dist/${{ env.ARTIFACT_NAME }}.zip
+            ${{ runner.temp }}/XBsync-dist/${{ env.ARTIFACT_NAME }}.zip.sha256
+          compression-level: 0
+          if-no-files-found: error
