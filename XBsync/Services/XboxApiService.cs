@@ -388,7 +388,8 @@ public sealed class XboxApiService(HttpClient httpClient, XboxAuthenticationServ
         if (!ReferenceEquals(authentication.CurrentSession, session))
             throw new OperationCanceledException("The Xbox account changed while loading data. Retry the request.", cancellationToken);
         if (session.ExpiresAt <= DateTimeOffset.UtcNow)
-            throw new XboxServiceException("The Xbox sign-in expired. Sign in again.", isPermissionDenied: true);
+            throw new XboxServiceException("The Xbox sign-in expired. Sign in again.", isPermissionDenied: true)
+                { DiagnosticOutcome = StorageOutcome.AuthenticationExpired };
     }
 
     private async Task<JsonDocument> GetJsonAsync(Uri uri, XboxSession session, CancellationToken cancellationToken, int retries = 0)
@@ -441,13 +442,14 @@ public sealed class XboxApiService(HttpClient httpClient, XboxAuthenticationServ
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
             CheckSession(session, cancellationToken);
-            throw new XboxServiceException("Xbox Live did not respond in time. Try again.");
+            throw new XboxServiceException("Xbox Live did not respond in time. Try again.") { DiagnosticOutcome = StorageOutcome.Timeout };
         }
         catch (HttpRequestException exception)
         {
             CheckSession(session, cancellationToken);
             throw exception.StatusCode is { } status ? HttpFailure(status) :
-                new XboxServiceException("Xbox Live could not be reached. Check your connection and try again.");
+                new XboxServiceException("Xbox Live could not be reached. Check your connection and try again.")
+                    { DiagnosticOutcome = StorageOutcome.NetworkFailure };
         }
         catch (JsonException)
         {
@@ -546,21 +548,10 @@ public sealed class XboxApiService(HttpClient httpClient, XboxAuthenticationServ
     private static Uri? ReadImageUri(string? value) => Uri.TryCreate(value, UriKind.Absolute, out var uri) &&
         (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp) && uri.UserInfo.Length == 0 ? uri : null;
 
-    private static XboxServiceException InvalidResponse() => new("Xbox Live returned an unexpected response. Refresh and try again.");
+    private static XboxServiceException InvalidResponse() => new("Xbox Live returned an unexpected response. Refresh and try again.")
+        { DiagnosticOutcome = StorageOutcome.InvalidResponse };
 
     private static XboxServiceException HttpFailure(HttpStatusCode status) => status is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden
         ? new XboxServiceException($"Xbox Live denied this request (HTTP {(int)status}). Sign in again or check the account's permissions.", true, status)
         : new XboxServiceException($"Xbox Live could not complete this request (HTTP {(int)status}). Try again later.", statusCode: status);
-}
-
-public sealed class XboxServiceException : Exception
-{
-    public bool IsPermissionDenied { get; }
-    public HttpStatusCode? StatusCode { get; }
-
-    public XboxServiceException(string message, bool isPermissionDenied = false, HttpStatusCode? statusCode = null) : base(message)
-    {
-        IsPermissionDenied = isPermissionDenied;
-        StatusCode = statusCode;
-    }
 }

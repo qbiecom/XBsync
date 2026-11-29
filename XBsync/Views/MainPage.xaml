@@ -278,6 +278,8 @@
                                         <TextBlock Text="Package family name" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                                         <TextBlock Text="{x:Bind ViewModel.SelectedGame.PackageFamilyName, Mode=OneWay}" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
                                         <TextBlock Text="Blank values were not returned by Xbox Live. Played-game history does not prove cloud save availability or write permission." TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                        <TextBlock Text="XBsync queries modern Connected Storage. Legacy Xbox 360 Cloud Saved Games are unqueried." TextWrapping="Wrap" />
+                                        <Button Content="Copy storage diagnostic" Command="{x:Bind ViewModel.CopyStorageDiagnosticCommand}" HorizontalAlignment="Left" />
                                     </StackPanel>
                                 </ScrollViewer>
                             </PivotItem>

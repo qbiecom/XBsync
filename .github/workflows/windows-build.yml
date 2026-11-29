@@ -24,6 +24,9 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
+      - name: Run offline storage checks
+        run: dotnet run --project tests/StorageChecks/StorageChecks.csproj -c Release
+
       - name: Restore
         run: dotnet restore XBsync/XBsync.csproj -r win-x64 -p:Configuration=Release -p:Platform=x64 -m:1 -p:BuildInParallel=false
 

@@ -56,7 +56,7 @@ public sealed class CloudSaveService(HttpClient httpClient, XboxAuthenticationSe
         catch (XboxServiceException exception) when (exception.StatusCode == HttpStatusCode.NotFound)
         {
             throw new XboxServiceException(
-                "Xbox did not expose connected storage for this game (HTTP 404). Confirm this account has synced PC saves for the title, then Refresh saves.",
+                "Xbox did not expose modern Connected Storage for this title (HTTP 404). Legacy Xbox 360 storage was not checked.",
                 statusCode: HttpStatusCode.NotFound);
         }
     }
@@ -555,8 +555,12 @@ public sealed class CloudSaveService(HttpClient httpClient, XboxAuthenticationSe
                     DateTimeStyles.AssumeUniversal, out var parsed) ? parsed : null;
                 blobs.Add(new BlobMetadata(path, OptionalString(item, "displayName"), OptionalString(item, "eTag"), time));
             }
-            continuation = TryProperty(root, "pagingInfo", out var paging) && paging.ValueKind != JsonValueKind.Null
-                ? OptionalString(paging, "continuationToken") : null;
+            continuation = null;
+            if (TryProperty(root, "pagingInfo", out var paging) && paging.ValueKind != JsonValueKind.Null)
+            {
+                if (paging.ValueKind != JsonValueKind.Object) throw InvalidResponse();
+                continuation = OptionalString(paging, "continuationToken");
+            }
             if (continuation is not null && (continuation.Length > 4096 || continuations.Count >= 1000 || !continuations.Add(continuation)))
                 throw new XboxServiceException("Xbox storage returned repeated or excessive pages. Refresh the save list.");
         } while (continuation is not null);
@@ -709,7 +713,7 @@ public sealed class CloudSaveService(HttpClient httpClient, XboxAuthenticationSe
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
             CheckSession(target.Session, cancellationToken);
-            throw new XboxServiceException("Xbox storage did not respond in time. Try again.");
+            throw new XboxServiceException("Xbox storage did not respond in time. Try again.") { DiagnosticOutcome = StorageOutcome.Timeout };
         }
     }
 
@@ -744,12 +748,13 @@ public sealed class CloudSaveService(HttpClient httpClient, XboxAuthenticationSe
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
             CheckSession(session, cancellationToken);
-            throw new XboxServiceException("Xbox storage did not respond in time. Refresh before retrying.");
+            throw new XboxServiceException("Xbox storage did not respond in time. Refresh before retrying.") { DiagnosticOutcome = StorageOutcome.Timeout };
         }
         catch (HttpRequestException)
         {
             CheckSession(session, cancellationToken);
-            throw new XboxServiceException("Xbox storage could not be reached. Check your connection and retry.");
+            throw new XboxServiceException("Xbox storage could not be reached. Check your connection and retry.")
+                { DiagnosticOutcome = StorageOutcome.NetworkFailure };
         }
         try
         {
@@ -782,7 +787,8 @@ public sealed class CloudSaveService(HttpClient httpClient, XboxAuthenticationSe
         if (!ReferenceEquals(authentication.CurrentSession, session))
             throw new OperationCanceledException("The Xbox account changed during this request.", cancellationToken);
         if (session.ExpiresAt <= DateTimeOffset.UtcNow)
-            throw new XboxServiceException("Your Xbox sign-in expired. Sign in again before continuing.", true);
+            throw new XboxServiceException("Your Xbox sign-in expired. Sign in again before continuing.", true)
+                { DiagnosticOutcome = StorageOutcome.AuthenticationExpired };
     }
 
     private string Sign(Uri uri, string body)
@@ -886,7 +892,8 @@ public sealed class CloudSaveService(HttpClient httpClient, XboxAuthenticationSe
     }
 
     private static string RequireString(JsonElement element, string name) => OptionalString(element, name) ?? throw InvalidResponse();
-    private static XboxServiceException InvalidResponse() => new("Xbox storage returned malformed or unsupported save metadata. Refresh and try again.");
+    private static XboxServiceException InvalidResponse() => new("Xbox storage returned malformed or unsupported save metadata. Refresh and try again.")
+        { DiagnosticOutcome = StorageOutcome.InvalidResponse };
     private static XboxServiceException MalformedPack() => new("The packed save file is damaged or incomplete. Download it again before extracting.");
     private static XboxServiceException Changed() => new("The cloud save changed since it was listed. Refresh the files before downloading.");
     private static XboxServiceException HttpFailure(HttpStatusCode status) => status switch

@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../XBsync/Models/XboxModels.cs" Link="XboxModels.cs" />
+    <Compile Include="../../XBsync/Services/CloudSaveService.cs" Link="CloudSaveService.cs" />
+    <Compile Include="../../XBsync/Services/StorageDiagnostic.cs" Link="StorageDiagnostic.cs" />
+    <Compile Include="../../XBsync/Services/XboxServiceException.cs" Link="XboxServiceException.cs" />
+  </ItemGroup>
+</Project>

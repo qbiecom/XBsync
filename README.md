@@ -36,7 +36,7 @@ Swapping XUID's is limited, only works on specific games, generally most from xb
 
 Not every save can be reached. Some titles appear to protect their save data with extra checks, and Xbox won't hand it over even though the account and container look fine. When that happens there is nothing XBsync can do about it, so those saves simply aren't accessible.
 
-Titles that have never synced to the cloud, or that only keep saves on the console, won't show up at all.
+Games appear in the library from Xbox play or achievement history. XBsync checks modern Connected Storage for the selected game. Legacy Xbox 360 Cloud Saved Games are unqueried. See the [Xbox 360 research and Windows diagnostic procedure](docs/xbox360-research.md#Windows-account-test).
 
 ## Credits
 
@@ -65,7 +65,7 @@ You will need Windows and the .NET 10 SDK:
 
     dotnet build XBsync.slnx -c Debug -p:Platform=x64 -m:1 -p:BuildInParallel=false
 
-The executable ends up at XBsync/bin/Debug/net10.0-windows10.0.26100.0/win-x64/XBsync.exe.
+The executable ends up at `XBsync/bin/x64/Debug/net10.0-windows10.0.26100.0/win-x64/XBsync.exe`.
 
 ## Status
 

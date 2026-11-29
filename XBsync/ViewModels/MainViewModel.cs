@@ -95,6 +95,9 @@ public sealed partial class MainViewModel(IXboxAuthenticationService authenticat
     [ObservableProperty] public partial CloudSaveFile? FocusedFile { get; set; }
     [ObservableProperty] public partial string FileStateMessage { get; set; } = "Choose a game to view its cloud save files.";
     [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(CopyStorageDiagnosticCommand))]
+    public partial string? StorageDiagnosticText { get; private set; }
+    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(SelectionText))]
     public partial int SelectedFileCount { get; set; }
     [ObservableProperty]
@@ -357,6 +360,7 @@ public sealed partial class MainViewModel(IXboxAuthenticationService authenticat
     partial void OnSelectedGameChanged(GameTitle? value)
     {
         _resolvedStorageIdentity = null;
+        StorageDiagnosticText = null;
         InvalidateTransfer();
         _gameRequest?.Cancel();
         _fileRequest?.Cancel();
@@ -381,6 +385,20 @@ public sealed partial class MainViewModel(IXboxAuthenticationService authenticat
     }
     private bool CanRefreshSaves() => !IsBusy && !IsTransferring && Profile is not null && SelectedGame is not null;
 
+    [RelayCommand(CanExecute = nameof(CanCopyStorageDiagnostic))]
+    private void CopyStorageDiagnostic()
+    {
+        if (!CanCopyStorageDiagnostic() || StorageDiagnosticText is not { } text) return;
+        try
+        {
+            desktop.CopyText(text);
+            StatusMessage = "Storage diagnostic copied.";
+        }
+        catch (Exception) { SetError("Could not copy the storage diagnostic. Try again."); }
+    }
+
+    private bool CanCopyStorageDiagnostic() => StorageDiagnosticText is not null && Profile is not null && !IsBrowsingAnotherAccount;
+
     private async Task LoadContainersAsync(GameTitle game, string xuid, int generation, string? preferredContainer = null,
         IReadOnlyList<string>? preferredFiles = null)
     {
@@ -390,6 +408,9 @@ public sealed partial class MainViewModel(IXboxAuthenticationService authenticat
         using var request = CancellationTokenSource.CreateLinkedTokenSource(_accountRequest?.Token ?? _lifetime.Token);
         _gameRequest = request;
         var token = request.Token;
+        var diagnosingOwnAccount = xuid == _signedInXuid;
+        var duringListing = false;
+        StorageDiagnosticText = null;
         SetContainer(null);
         Containers.Clear();
         ClearFiles();
@@ -408,17 +429,21 @@ public sealed partial class MainViewModel(IXboxAuthenticationService authenticat
             }
             if (!storageGame.HasStorageIdentity)
             {
-                FileStateMessage = "Xbox Live did not return a valid connected-storage identity for this game. This title may not support Xbox PC cloud saves. Use Refresh saves to retry.";
+                if (diagnosingOwnAccount) StorageDiagnosticText = new StorageDiagnostic(false, StorageOutcome.NoStorageIdentity).ToShareableText();
+                FileStateMessage = "Xbox Live returned no valid Connected Storage identity. Legacy Xbox 360 storage was not checked.";
                 SetError(FileStateMessage);
                 return;
             }
             FileStateMessage = "Loading save containers...";
+            duringListing = true;
             var containers = await cloud.GetContainersAsync(xuid, storageGame, token);
             if (!Matches(game, xuid, generation, token) || _gameRequest != request) return;
+            if (diagnosingOwnAccount)
+                StorageDiagnosticText = new StorageDiagnostic(true, containers.Count == 0 ? StorageOutcome.Empty : StorageOutcome.ContainersFound).ToShareableText();
             Containers.ReplaceAll(containers);
             var selected = Containers.FirstOrDefault(container => container.Id == preferredContainer) ?? Containers.FirstOrDefault();
             SetContainer(selected);
-            if (selected is null) FileStateMessage = "No cloud saves were returned. Play and sync this game with this account, then Refresh saves.";
+            if (selected is null) FileStateMessage = "Modern Connected Storage returned an empty container list. Legacy Xbox 360 storage was not checked.";
             else await LoadFilesAsync(game, selected, xuid, generation, selected.Id == preferredContainer ? preferredFiles : null);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
@@ -426,6 +451,8 @@ public sealed partial class MainViewModel(IXboxAuthenticationService authenticat
         {
             if (Matches(game, xuid, generation, token) && _gameRequest == request)
             {
+                if (diagnosingOwnAccount)
+                    StorageDiagnosticText = StorageDiagnostic.FromFailure(duringListing, exception).ToShareableText();
                 FileStateMessage = "Could not load save containers. Use Refresh saves to retry.";
                 ReportServiceError(exception, "Could not load save containers. Check your connection, then Refresh saves.");
             }
@@ -967,6 +994,7 @@ public sealed partial class MainViewModel(IXboxAuthenticationService authenticat
     private void ClearLibrary()
     {
         _resolvedStorageIdentity = null;
+        StorageDiagnosticText = null;
         InvalidateTransfer();
         _gameRequest?.Cancel();
         _fileRequest?.Cancel();
